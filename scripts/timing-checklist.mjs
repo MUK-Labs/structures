@@ -43,6 +43,8 @@ export async function generateTimingChecklist() {
   const partialTable=partial.map(({piece:p,entry:e})=>`| [${p.id}](../data/pieces/${p.id}.json) | \`${e.id}\` | ${formatPosition(p,e.start)} → ${formatPosition(p,e.end)} | ${p.recordings.map(r=>`[${escape(r.title)}](${recordingUrl(r)})`).join('; ')} |`).join('\n');
   const doc=`# Manual recording timing
 
+**[Browse pieces to time — student page](https://muk-labs.github.io/structures/manual-timing.html)** for a shareable list with direct links to each recording's timing tool.
+
 **${new Set(pending.map(x=>x.piece.id)).size} pieces / ${pending.length} recordings need initial manual timing.** ${missing.length} pieces have no listening source. ${partial.length} additional entries in otherwise synchronized pieces fall outside every available map.
 
 Listening links are available now. An empty timing map deliberately keeps entry playback disabled. Recording verification dates and methods are recorded in each piece; no score-to-recording anchors are inferred from metadata.

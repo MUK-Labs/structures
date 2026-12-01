@@ -1,5 +1,7 @@
 # Manual recording timing
 
+**[Browse pieces to time — student page](https://muk-labs.github.io/structures/manual-timing.html)** for a shareable list with direct links to each recording's timing tool.
+
 **36 pieces / 36 recordings need initial manual timing.** 0 pieces have no listening source. 4 additional entries in otherwise synchronized pieces fall outside every available map.
 
 Listening links are available now. An empty timing map deliberately keeps entry playback disabled. Recording verification dates and methods are recorded in each piece; no score-to-recording anchors are inferred from metadata.

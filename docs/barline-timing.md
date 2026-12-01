@@ -2,6 +2,8 @@
 
 [Open the timing tool](https://muk-labs.github.io/structures/timing.html), or choose a recording in Structures and follow **Time this recording**. The tool lives on its own page; it opens with that piece and recording selected.
 
+To choose a contribution, open the **[student timing page](https://muk-labs.github.io/structures/manual-timing.html)**. Each timing link opens the exact piece and recording listed; keep that recording selected because timestamps belong to one performance. Read the recording scope before starting, especially for excerpts or videos containing several movements. The list is refreshed from the published piece data on every site build; local drafts do not remove a piece from it.
+
 ## Capture a first pass
 
 1. Click **Load recording**, then **Play**. When a verified chapter cue is available, the recording is automatically prepared to start there; the ready message shows the chapter time. **Open recording** also links to that time. Without a cue, playback starts at the beginning: read the scope below the selectors and locate the relevant fugue or movement. The embedded YouTube player remains visible for listening, seeking and playback-speed controls.
@@ -22,6 +24,8 @@ Chapter cues are navigation aids, not measured barlines. Loading does not play a
 - **Use published timing** removes the applied local estimate for this recording. The draft remains available for further work. **Clear draft** removes the working marks without changing any applied estimate; it can be undone while the page remains open.
 
 Drafts autosave separately for each piece and recording. Applied estimates are also local: sharing a viewer URL does not transfer them to someone else's browser. Export a file to preserve work outside the browser or share it. Storage failures are reported, and exports remain available. A changed source or changed measure grid invalidates old local timing so it cannot silently attach to a different performance or bar layout.
+
+For a class contribution, review your pass, choose **Download piece JSON** or **Download timing CSV**, and send the downloaded file to your teacher. Either export is enough; the timing becomes available to everyone only after it is added to the repository and the site is rebuilt.
 
 ## Publish your timing
 

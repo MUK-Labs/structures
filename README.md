@@ -2,7 +2,7 @@
 
 A listening atlas of counterpoint: colored voice timelines, miniature theme scores, and bounded playback from public YouTube performances.
 
-**[Open the viewer](https://muk-labs.github.io/structures/)** · [Presentation view](https://muk-labs.github.io/structures/?piece=bwv847&view=slides)
+**[Open the viewer](https://muk-labs.github.io/structures/)** · [Presentation view](https://muk-labs.github.io/structures/?piece=bwv847&view=slides) · [Help time the collection](https://muk-labs.github.io/structures/manual-timing.html)
 
 ## Using the viewer
 
@@ -33,6 +33,8 @@ The first Bartók selection offers three ways to follow returning material:
 - [Duo no. 37, Prelude and Canon](https://muk-labs.github.io/structures/?piece=bartok-duo-37): selected folk-tune statements and three canons across two violins.
 - [Mikrokosmos no. 141, Subject and Reflection](https://muk-labs.github.io/structures/?piece=bartok-mikrokosmos-141): selected refrain phrases, inversion and changing imitation delays in the moving piano lines.
 - [String Quartet no. 5/I](https://muk-labs.github.io/structures/?piece=bartok-quartet-5-1): thematic regions from Bartók's own outline, including inverted returns in reversed order. Its rows represent thematic families.
+
+**[Share the student timing page](https://muk-labs.github.io/structures/manual-timing.html)** to invite contributions. It lists pieces still needing timing, with direct links that select the exact piece and recording in the timing tool. Students can mark barlines, review the result, then download the piece JSON or timing CSV and send it to their teacher. Drafts stay in the student's browser; a piece leaves the published work list after its timing is integrated and the site rebuilds. Untimed alternatives for pieces that already have a timed recording appear separately.
 
 **[Manual timing checklist and instructions](docs/manual-timing.md)** · [CSV timing worksheet](docs/manual-timing-template.csv). The checklist links every pending piece and its exact recording, and separately lists four Bach entries needing timing-map extensions. Download a copy of the CSV, fill the `seconds` column for your chosen pieces, and send it back for integration.
 
@@ -135,7 +137,7 @@ npm run timing:list
 npm run build
 ```
 
-Open the local URL printed by the dev server. `npm run build` writes `dist/` and regenerates the catalog. The GitHub Actions workflow validates, tests, builds and publishes this directory. In repository **Settings → Pages**, use **GitHub Actions** as the publishing source.
+Open the local URL printed by the dev server. `npm run build` writes `dist/` and regenerates the catalog and student timing page from the current piece files. The GitHub Actions workflow validates, tests, builds and publishes this directory. In repository **Settings → Pages**, use **GitHub Actions** as the publishing source.
 
 ## Sources and credits
 

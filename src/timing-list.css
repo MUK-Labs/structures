@@ -1,0 +1,51 @@
+.timing-list-page main { max-width: 1080px; padding-top: 2.8rem; }
+.timing-list-page .site-header > a:last-child { font-size: .85rem; }
+.contribute-heading { max-width: 760px; }
+.contribute-heading h1 { font-size: clamp(2rem, 4vw, 2.8rem); margin-bottom: .8rem; }
+.contribute-heading > p:not(.eyebrow) { color: #536172; }
+.pending-count { margin: 1.4rem 0; font-size: .95rem; }
+.pending-count strong { color: var(--blue); }
+.pending-count span { color: #697381; }
+.contribution-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8rem; padding: 1.4rem 1.5rem 1.4rem 2.8rem; background: #f7f9fc; border: 1px solid #e4e9f1; border-radius: 8px; margin: 1.6rem 0 .8rem; }
+.contribution-steps li { padding-left: .2rem; }
+.contribution-steps li::marker { color: var(--blue); font-weight: 600; }
+.contribution-steps strong { font-size: .93rem; font-weight: 600; }
+.contribution-steps p { font-size: .85rem; color: #536172; margin: .5rem 0 0; }
+.timing-list-page kbd { font: inherit; font-size: .9em; border: 1px solid #ccd4df; border-radius: 3px; padding: .05em .25em; background: white; }
+.contribution-note { font-size: .8rem; color: #647082; max-width: 94ch; }
+.task-filter { display: flex; align-items: end; gap: 1.5rem; margin: 2rem 0 1.2rem; }
+.task-filter label { flex: 1; max-width: 460px; color: #536172; }
+.task-filter input { min-width: 0; width: 100%; padding: .7rem .8rem; border: 1px solid #cdd5e0; border-radius: 6px; background: #fff; color: #24282d; font-size: .9rem; }
+.task-filter p { font-size: .8rem; color: #647082; margin: 0 0 .65rem; }
+.composer-group { margin: 2.2rem 0; }
+.composer-group h2 { font-size: 1.25rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .8rem; margin: 0; padding-bottom: .8rem; border-bottom: 2px solid #dfe6f0; }
+.group-count { font-size: .78rem; font-weight: 400; color: #697381; letter-spacing: 0; }
+.task-list { list-style: none; padding: 0; margin: 0; }
+.timing-task { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 2rem; padding: 1.4rem 0; border-bottom: 1px solid var(--line); }
+.task-info h3 { font-size: 1.02rem; margin: 0 0 .35rem; line-height: 1.4; }
+.task-subtitle { font-size: .83rem; color: #586574; margin-bottom: .5rem; }
+.task-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .73rem; color: #586574; margin-bottom: .7rem; }
+.task-meta span:first-child { color: #326552; }
+.task-performer { font-size: .85rem; margin-bottom: .3rem; }
+.task-scope, .task-cue { font-size: .8rem; color: #647082; margin-bottom: .4rem; max-width: 80ch; }
+.task-cue { margin-bottom: 0; color: #53657b; }
+.task-actions { display: flex; flex-direction: column; align-items: stretch; gap: .7rem; font-size: .8rem; text-align: center; }
+.task-start { display: flex; justify-content: space-between; align-items: center; gap: .5rem; background: #3263b9; border: 1px solid #3263b9; color: white; padding: .7rem .85rem; border-radius: 6px; text-decoration: none; font-size: .85rem; font-weight: 500; }
+.task-start:hover { background: #284f95; }
+.alternative-recordings { margin-top: 2.5rem; padding: 1.3rem 0; border-top: 1px solid var(--line); }
+.alternative-recordings > summary { font-size: 1rem; font-weight: 600; }
+.alternative-recordings > p, .other-sources { font-size: .85rem; color: #586574; margin-top: 1rem; }
+.alternative-recordings .group-count { margin-left: .5rem; }
+.empty-list { padding: 1.5rem 0; color: #586574; }
+#pieces-to-time:focus { outline: none; }
+@media (max-width: 700px) {
+  .timing-list-page main { padding-top: 1.8rem; }
+  .contribution-steps { grid-template-columns: 1fr; gap: 1.1rem; padding-left: 2.4rem; }
+  .task-filter { flex-direction: column; align-items: stretch; gap: .5rem; }
+  .task-filter label { max-width: none; }
+  .task-filter p { margin: 0; }
+  .timing-task { grid-template-columns: 1fr; gap: .9rem; }
+  .task-actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .8rem 1.2rem; }
+  .task-start { min-width: 145px; }
+  .pending-count span { display: block; margin-top: .3rem; }
+}
