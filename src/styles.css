@@ -20,3 +20,9 @@
 /* Programmatic slide focus has no visible frame; entry focus remains outlined. */
 .presentation #diagrams:focus{outline:none}
 .measure-grid{position:absolute;top:0;bottom:0;border-left:1px solid #f2f4f7;pointer-events:none}
+
+#structure-dialog{max-width:760px}
+#structure-json{display:block;width:100%;margin:.5rem 0 1rem;padding:.8rem;border:1px solid #dce0e5;border-radius:6px;resize:vertical;font: .8rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:inherit;background:#fafbfc;tab-size:2}
+#structure-json:focus-visible{outline:3px solid #83a5db;outline-offset:3px}
+#structure-help{font-size:.8rem}
+.view-options{flex-wrap:wrap}

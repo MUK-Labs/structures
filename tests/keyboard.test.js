@@ -5,14 +5,15 @@ import vm from 'node:vm';
 import * as model from '../src/model.js';
 import * as playback from '../src/player.js';
 import * as timingStorage from '../src/timing-storage.js';
+import * as structureUrl from '../src/structure-url.js';
 
 // Run the actual application handlers with a small DOM and a controllable
 // player. Only ES-module imports are replaced; no handler logic is duplicated.
 const app = (await readFile(new URL('../src/app.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
 
-function environment({ recordings, analysis, initialize = false, url = 'https://structures.example/?piece=test-fugue' } = {}) {
-  const elements = new Map(), listeners = new Map(), players = [];
+function environment({ recordings, analysis, initialize = false, catalogUnavailable = false, url = 'https://structures.example/?piece=test-fugue' } = {}) {
+  const elements = new Map(), listeners = new Map(), players = [], requests = [], copies = [], windowListeners = new Map();
   const document = {};
   class Element {
     constructor(tag = 'div', parent = null, classes = []) {
@@ -38,6 +39,8 @@ function environment({ recordings, analysis, initialize = false, url = 'https://
       return this.parent?.closest(selector) || null;
     }
     focus() { document.activeElement = this; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
   }
   const element = id => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -75,17 +78,18 @@ function environment({ recordings, analysis, initialize = false, url = 'https://
   if (recordings !== undefined) piece.recordings = recordings;
   if (analysis !== undefined) piece.analysis = analysis;
   const sandbox = vm.createContext({
-    ...model, ...playback, ...timingStorage, SegmentPlayer: Player, document,
-    window: { addEventListener() {} }, location,
+    ...model, ...playback, ...timingStorage, ...structureUrl, SegmentPlayer: Player, document,
+    window: { addEventListener(name, callback) { windowListeners.set(name, callback); } }, location,
+    navigator: {clipboard: {writeText: async text => { copies.push(text); }}},
     history: { replaceState: (_state, _unused, url) => { location.href = url.href; } },
     URL, URLSearchParams, setTimeout, clearTimeout,
     getComputedStyle: () => ({ getPropertyValue: () => '84px' }),
     // Initialization deliberately remains pending: this fixture exercises the
     // registered controls independently of catalog fetching and chart rendering.
-    fetch: initialize ? async resource => ({ok:true,json:async()=>String(resource).includes('index.json')?[{id:piece.id,title:piece.title,composer:piece.composer,file:'data/pieces/test-fugue.json'}]:piece}) : () => new Promise(() => {}), fixture: piece,
+    fetch: initialize ? async resource => { requests.push(String(resource)); return {ok:!catalogUnavailable,json:async()=>String(resource).includes('index.json')?[{id:piece.id,title:piece.title,composer:piece.composer,file:'data/pieces/test-fugue.json'}]:piece}; } : () => new Promise(() => {}), fixture: piece,
   });
   vm.runInContext(initialize ? app.replace('void init();', 'globalThis.initialization = init();') : app, sandbox, { filename: 'src/app.js' });
-  vm.runInContext('state.pieces = [fixture]; state.selected = { piece: fixture, entry: fixture.entries[0] };', sandbox);
+  if(!initialize)vm.runInContext('state.pieces = [fixture]; state.selected = { piece: fixture, entry: fixture.entries[0] };', sandbox);
   const entry = new Element('button', null, ['entry']);
   function key(target = entry, overrides = {}) {
     const event = { key: ' ', code: 'Space', repeat: false, target,
@@ -93,7 +97,10 @@ function environment({ recordings, analysis, initialize = false, url = 'https://
     listeners.get('keydown')(event);
     return event;
   }
-  return { Element, document, element, panel, playhead, players, location, entry, key, initialization:sandbox.initialization,
+  return { Element, document, element, panel, playhead, players, location, entry, key, requests, copies, windowListeners, initialization:sandbox.initialization,
+    run: code => vm.runInContext(code, sandbox),
+    share: () => element('share').listeners.get('click')(),
+    importData: input => element('import-file').listeners.get('change')({target:{files:[{size:JSON.stringify(input).length,text:async()=>JSON.stringify(input)}],value:''}}),
     presentation: () => element('present-toggle').listeners.get('click')(),
     select: () => vm.runInContext('selectEntry(fixture, fixture.entries[0], true, false)', sandbox),
     render: () => vm.runInContext('renderPiece(fixture, 0)', sandbox),
@@ -263,4 +270,214 @@ test('timing-page links and shared URLs retain the selected recording', async ()
   env.element('recording-select').listeners.get('change')({target:{value:'first'}});
   assert.equal(env.location.searchParams.get('recording'),'first');
   assert.equal(new URL(env.element('timing-link').href).searchParams.get('recording'),'first');
+});
+
+
+// Synthetic structures only: these exercise private URL loading without adding
+// a student's composition to the repository or published collection.
+function customStructure(overrides={}) {
+  return structureUrl.normalizeStructure({
+    title:'Étude ♯ — 二重',composer:'Private study',totalBeats:16,
+    voices:[{id:'upper',label:'Upper'},{id:'lower',label:'Lower'}],
+    themes:[{id:'A',label:'Theme A'},{id:'B',label:'Theme B'}],
+    entries:[{id:'a',voice:'upper',theme:'A',start:0.5,end:6.5,variant:'Dux'},
+      {id:'b',voice:'lower',theme:'B',start:0.5,end:4.5,variant:'Comes'}],
+    ...overrides,
+  });
+}
+function structureLink(piece, state={}) {
+  const url=new URL('https://structures.example/');
+  url.hash=new URLSearchParams({structure:structureUrl.encodeStructures([piece]),...state}).toString();
+  return url.href;
+}
+
+test('a fragment structure loads Unicode and simultaneous fractional entries without requesting a piece file',async()=>{
+  const piece=customStructure();
+  const env=environment({initialize:true,url:structureLink(piece,{entry:'b',view:'slides'})});
+  await env.initialization;
+  assert.equal(env.element('app-status').classList.contains('error'),false);
+  assert.equal(env.run('state.pieces[0].title'),piece.title);
+  assert.equal(env.run('state.pieces[0].entries[0].start'),0.5);
+  assert.equal(env.run('state.pieces[0].entries[1].start'),0.5);
+  assert.equal(env.run('state.selected.entry.id'),'b');
+  assert.equal(env.document.body.classList.contains('presentation'),true);
+  assert.deepEqual(env.requests,['./data/index.json']);
+  assert.equal(env.location.search,'','custom identifiers also stay out of query parameters');
+  assert.equal(env.element('timing-link').hidden,true);
+  await env.share();
+  assert.equal(structureUrl.readStructureUrl(new URL(env.copies[0])).pieces[0].title,piece.title);
+});
+
+test('a valid custom link still displays when the public catalog cannot be loaded',async()=>{
+  const env=environment({initialize:true,catalogUnavailable:true,url:structureLink(customStructure())});
+  await env.initialization;
+  assert.equal(env.run('state.pieces.length'),1);
+  assert.match(env.element('app-status').textContent,/collection is unavailable/);
+  assert.equal(env.element('app-status').classList.contains('error'),false);
+});
+
+test('malformed structure links report an error instead of loading an unrelated default',async()=>{
+  for(const payload of ['v9.aaaa','v1.bad!','{"title":"incomplete"}']){
+    const env=environment({initialize:true,url:`https://structures.example/#structure=${encodeURIComponent(payload)}`});
+    await env.initialization;
+    assert.equal(env.element('app-status').classList.contains('error'),true);
+    assert.equal(env.run('state.pieces.length'),0);
+    assert.equal(env.requests.length,0);
+  }
+});
+
+test('custom IDs colliding with catalog IDs are isolated and cannot replace published data',async()=>{
+  const piece=customStructure({id:'test-fugue'});
+  const env=environment({initialize:true,url:structureLink(piece,{piece:'test-fugue',entry:'b'})});
+  await env.initialization;
+  assert.equal(env.run('state.pieces[0].id'),'local-test-fugue');
+  assert.equal(env.run('state.selected.entry.id'),'b');
+  assert.equal(env.run('state.catalog.find(item=>item.id==="test-fugue").file'),'data/pieces/test-fugue.json');
+  await env.run('switchPiece("test-fugue")');
+  assert.equal(env.run('state.pieces[0].title'),'Test fugue');
+  assert.equal(env.location.hash,'');
+  assert.equal(env.location.searchParams.get('piece'),'test-fugue');
+});
+
+test('Copy link round-trips imported plus published comparison and selected comparison entry',async()=>{
+  const env=environment({initialize:true});await env.initialization;
+  await env.importData(customStructure());
+  await env.run('switchPiece("test-fugue")');
+  env.element('compare-toggle').listeners.get('click')();
+  env.element('compare-select').value='custom-structure';
+  await env.element('add-compare').listeners.get('click')();
+  // The actual event uses void; await the pending load and its render.
+  await new Promise(resolve=>setImmediate(resolve));
+  env.run('selectEntry(state.pieces[1],state.pieces[1].entries[1],false)');
+  env.presentation();await env.share();
+  const restored=environment({initialize:true,url:env.copies[0]});await restored.initialization;
+  assert.equal(restored.run('state.pieces.length'),2);
+  assert.equal(restored.run('state.pieces[0].id'),'test-fugue');
+  assert.equal(restored.run('state.pieces[1].id'),'custom-structure');
+  assert.equal(restored.run('state.selected.entry.id'),'b');
+  assert.equal(restored.run('state.selected.piece.id'),'custom-structure');
+  assert.equal(restored.document.body.classList.contains('presentation'),true);
+  assert.equal(restored.location.search,'');
+});
+
+test('removing a custom comparison prunes its data from the link',async()=>{
+  const piece=customStructure();
+  const env=environment({initialize:true,url:structureLink(piece,{piece:'test-fugue',compare:piece.id})});
+  await env.initialization;
+  env.run('removeComparison("custom-structure")');
+  assert.equal(env.location.hash,'');
+  assert.equal(env.location.searchParams.get('piece'),'test-fugue');
+});
+
+test('large local files remain viewable but sharing never truncates them or copies a misleading link',async()=>{
+  const env=environment({initialize:true});await env.initialization;
+  const piece=customStructure();piece.notes='x'.repeat(40000);
+  await env.importData(piece);
+  assert.equal(env.run('state.pieces[0].title'),piece.title);
+  await env.share();
+  assert.equal(env.copies.length,0);
+  assert.equal(env.element('app-status').classList.contains('error'),true);
+  assert.match(env.element('app-status').textContent,/32 KiB|too long|exceeds/);
+  assert.equal(env.location.hash,'');
+  assert.equal(env.location.search,'');
+});
+
+test('query input moves to the fragment and raw compact JSON gets usable defaults',async()=>{
+  const compact={title:'Custom diagram',totalBeats:4,voices:[{id:'v'}],themes:[{id:'s'}],entries:[{voice:'v',theme:'s',start:0.5,end:3}]};
+  const env=environment({initialize:true,url:`https://structures.example/?structure=${encodeURIComponent(JSON.stringify(compact))}&view=slides`});
+  await env.initialization;
+  assert.equal(env.location.search,'');
+  assert.equal(env.run('state.selected.entry.id'),'entry-1');
+  assert.equal(env.run('state.pieces[0].voices[0].label'),'v');
+  assert.equal(env.document.body.classList.contains('presentation'),true);
+  assert.match(env.location.hash,/structure=v1/);
+});
+
+test('the structure editor validates before replacing the current view and ignores playback shortcuts',async()=>{
+  const env=environment({initialize:true});await env.initialization;
+  env.element('structure-open').listeners.get('click')();
+  assert.equal(env.element('structure-dialog').open,true);
+  assert.equal(env.key().defaultPrevented,false);
+  env.element('structure-json').value='{"bad":true}';
+  await env.element('structure-form').listeners.get('submit')({preventDefault(){}});
+  assert.ok(env.element('structure-status').textContent);
+  assert.equal(env.run('state.pieces[0].id'),'test-fugue');
+  env.element('structure-json').value=JSON.stringify(customStructure());
+  await env.element('structure-form').listeners.get('submit')({preventDefault(){}});
+  assert.equal(env.element('structure-dialog').open,false);
+  assert.equal(env.run('state.pieces[0].id'),'custom-structure');
+});
+
+test('skip navigation preserves the embedded data and focuses the diagram',async()=>{
+  const env=environment({initialize:true,url:structureLink(customStructure())});await env.initialization;
+  const before=env.location.href;let prevented=false;
+  env.element('skip-diagrams').listeners.get('click')({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(env.location.href,before);
+  assert.equal(env.document.activeElement,env.element('diagrams'));
+});
+
+test('hash navigation loads the newly supplied structure',async()=>{
+  const env=environment({initialize:true});await env.initialization;
+  env.location.href=structureLink(customStructure());
+  env.windowListeners.get('hashchange')();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(env.run('state.pieces[0].id'),'custom-structure');
+});
+
+
+test('a broken link reached from slides makes the error visible',async()=>{
+  const env=environment({initialize:true,url:structureLink(customStructure(),{view:'slides'})});await env.initialization;
+  env.location.hash='structure=v7.invalid';
+  env.windowListeners.get('hashchange')();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(env.document.body.classList.contains('presentation'),false);
+  assert.equal(env.element('app-status').classList.contains('error'),true);
+  assert.equal(env.run('state.pieces.length'),0);
+});
+
+
+test('collision aliases cannot overwrite another structure carried by the same link',async()=>{
+  const first=customStructure({id:'test-fugue',title:'First custom'});
+  const second=customStructure({id:'local-test-fugue',title:'Second custom'});
+  const url=new URL('https://structures.example/');
+  url.hash=new URLSearchParams({structure:structureUrl.encodeStructures([first,second]),piece:first.id,compare:second.id}).toString();
+  const env=environment({initialize:true,url:url.href});await env.initialization;
+  assert.equal(env.run('state.pieces.length'),2);
+  assert.equal(env.run('state.pieces[0].title'),'First custom');
+  assert.equal(env.run('state.pieces[1].title'),'Second custom');
+  assert.notEqual(env.run('state.pieces[0].id'),env.run('state.pieces[1].id'));
+  await env.share();
+  const restored=environment({initialize:true,url:env.copies[0]});await restored.initialization;
+  assert.equal(restored.run('state.pieces[0].title'),'First custom');
+  assert.equal(restored.run('state.pieces[1].title'),'Second custom');
+});
+
+
+test('invalid navigation clears the previous structure details and source downloads',async()=>{
+  const env=environment({initialize:true,url:structureLink(customStructure({notes:'Private analysis'}))});await env.initialization;
+  assert.ok(env.element('sources-content').children.length);
+  env.location.hash='structure=v7.invalid';env.windowListeners.get('hashchange')();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(env.element('sources-content').children.length,0);
+  assert.equal(env.element('detail-preview').children.length,0);
+  assert.equal(env.element('detail-title').textContent,'No entry selected');
+  assert.equal(env.element('detail-note').textContent,'');
+  assert.equal(env.element('play-entry').disabled,true);
+  assert.equal(env.element('timing-link').hidden,true);
+  assert.equal(env.element('youtube-link').hidden,true);
+  assert.equal(env.run('state.cache.size'),0);
+});
+
+
+test('comparison identifiers containing commas and percent signs survive sharing',async()=>{
+  const env=environment({initialize:true});await env.initialization;
+  await env.importData(customStructure({id:'study,one%二'}));
+  await env.run('switchPiece("test-fugue")');
+  env.element('compare-toggle').listeners.get('click')();env.element('compare-select').value='study,one%二';
+  env.element('add-compare').listeners.get('click')();await new Promise(resolve=>setImmediate(resolve));
+  await env.share();
+  const restored=environment({initialize:true,url:env.copies[0]});await restored.initialization;
+  assert.equal(restored.run('state.pieces.length'),2);
+  assert.equal(restored.run('state.pieces[1].id'),'study,one%二');
 });

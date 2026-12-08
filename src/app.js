@@ -1,9 +1,10 @@
 import { validatePiece, themeColor, analysisLabel, qPerBar, measureCount, measureAtIndex, formatPosition, formatTime, safeUrl, recordingUrl } from './model.js';
 import { SegmentPlayer, getClipBounds, canPlayEntry, hasPlayableEntries, playbackStatus } from './player.js';
 import { loadTimingOverrides, hasTimingOverride } from './timing-storage.js';
+import { normalizeStructure, encodeStructures, readStructureUrl } from './structure-url.js';
 
 const $ = id => document.getElementById(id);
-const state = { catalog: [], pieces: [], cache: new Map(), localIds: new Set(), selected: null, recordingId: null, zoom: 1, hiddenThemes: new Map(), player: null, playing: false, loadToken: 0, compareToken: 0, present: false };
+const state = { catalog: [], pieces: [], cache: new Map(), localIds: new Set(), selected: null, recordingId: null, zoom: 1, hiddenThemes: new Map(), player: null, playing: false, loadToken: 0, compareToken: 0, present: false, shareError: null };
 const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
 const status = (message = '', error = false) => { $('app-status').textContent = message; $('app-status').classList.toggle('error', error); };
 function selectedRecording() { return state.selected?.piece.recordings.find(r => r.id === state.recordingId) || state.selected?.piece.recordings[0] || null; }
@@ -277,12 +278,55 @@ function setPresentation(value){
   }
   updateUrl();
 }
+// Keep custom data AND its identifying view state in the fragment. The fragment
+// is never part of a request to the static host; public links keep their old form.
 function updateUrl(){
-  if(!state.pieces.length)return;const url=new URL(location.href);url.search='';url.searchParams.set('piece',state.pieces[0].id);
-  if(state.pieces.length>1)url.searchParams.set('compare',state.pieces.slice(1).map(p=>p.id).join(','));
-  if(state.selected){url.searchParams.set('entry',state.selected.entry.id);if(state.selected.piece.id!==state.pieces[0].id)url.searchParams.set('entryPiece',state.selected.piece.id);}
-  if(state.recordingId)url.searchParams.set('recording',state.recordingId);
-  if(state.present)url.searchParams.set('view','slides');history.replaceState(null,'',url);
+  if(!state.pieces.length)return null;
+  const url=new URL(location.href), params=new URLSearchParams();
+  url.search='';url.hash='';state.shareError=null;
+  params.set('piece',state.pieces[0].id);
+  if(state.pieces.length>1)params.set('compare',state.pieces.slice(1).map(p=>encodeURIComponent(p.id)).join(','));
+  if(state.selected){params.set('entry',state.selected.entry.id);if(state.selected.piece.id!==state.pieces[0].id)params.set('entryPiece',state.selected.piece.id);}
+  if(state.recordingId)params.set('recording',state.recordingId);
+  if(state.present)params.set('view','slides');
+  const custom=state.pieces.filter(piece=>state.localIds.has(piece.id));
+  try{
+    if(custom.length){params.set('structure',encodeStructures(custom));url.hash=params.toString();}
+    else url.search=params.toString();
+    history.replaceState(null,'',url);
+    return url;
+  }catch(error){
+    // Large local files still render, but must not leave a misleading share URL.
+    state.shareError=error.message;
+    history.replaceState(null,'',url);
+    return null;
+  }
+}
+function registerLocalPiece(input,{reservedIds=new Set(),replaceExisting=true}={}){
+  let id=input.id;
+  if(state.catalog.some(item=>item.id===id)&&(!state.localIds.has(id)||!replaceExisting)){
+    const base=`local-${id.slice(0,110)}`;id=base;let suffix=2;
+    while(state.catalog.some(item=>item.id===id)||reservedIds.has(id))id=`${base}-${suffix++}`;
+  }
+  const piece={...input,id};
+  state.cache.set(id,piece);state.localIds.add(id);
+  const item={id,title:piece.title,composer:piece.composer,subtitle:piece.subtitle,form:piece.form,analysis:piece.analysis,playback:playbackStatus(piece),file:''};
+  const index=state.catalog.findIndex(item=>item.id===id);
+  if(index<0)state.catalog.push(item);else state.catalog[index]=item;
+  return piece;
+}
+const structureExample={
+  title:'Double-fugue study',composer:'Private study',totalBeats:16,meter:{beats:4,unit:4},
+  voices:[{id:'s',label:'Soprano'},{id:'a',label:'Alto'},{id:'t',label:'Tenor'},{id:'b',label:'Bass'}],
+  themes:[{id:'A',label:'Theme A'},{id:'B',label:'Theme B'}],
+  entries:[{voice:'s',theme:'A',start:0.5,end:8.5,label:'Dux A'},{voice:'a',theme:'B',start:0.5,end:8.5,label:'Comes B'}]
+};
+function openStructureEditor(){
+  const current=state.pieces[0];
+  $('structure-json').value=JSON.stringify(current&&state.localIds.has(current.id)?current:structureExample,null,2);
+  $('structure-status').textContent='';
+  $('structure-dialog').showModal();
+  $('structure-json').focus();
 }
 $('piece-select').addEventListener('change',event=>void switchPiece(event.target.value));
 $('compare-toggle').addEventListener('click',()=>toggleComparison($('compare-controls').hidden));
@@ -294,41 +338,98 @@ $('recording-select').addEventListener('change',event=>{stopPlayer();state.recor
 $('play-entry').addEventListener('click',()=>void playSelected());$('pause').addEventListener('click',()=>state.player?.pause());
 $('loop').addEventListener('change',event=>state.player?.setLoop(event.target.checked));
 $('share').addEventListener('click',async()=>{
-  if(state.pieces.some(p=>state.localIds.has(p.id))){status('This view includes a local piece. Add its JSON to the repository before sharing a link.');return;}
-  updateUrl();
-  const localTiming=state.pieces.some(piece=>piece.recordings.some(recording=>hasTimingOverride(piece,recording)));
-  const note=localTiming?' Your local timing is not included; export the timed piece JSON to share it.':'';
-  try{await navigator.clipboard.writeText(location.href);status(`Link copied.${note}`);if(!localTiming)setTimeout(()=>status(),2500);}
+  const url=updateUrl();
+  if(!url){status(state.shareError||'Open a structure before copying its link.',true);return;}
+  const custom=state.pieces.some(piece=>state.localIds.has(piece.id));
+  const localTiming=state.pieces.some(piece=>!state.localIds.has(piece.id)&&piece.recordings.some(recording=>hasTimingOverride(piece,recording)));
+  const note=(custom?' The structure is in the link; anyone with it can read it.':'')+(localTiming?' Your local timing for published pieces is not included; export the timed piece JSON to share it.':'');
+  try{await navigator.clipboard.writeText(url.href);status(`Link copied.${note}`);}
   catch{status(`Copy this page’s address to share the current view.${note}`);}
+});
+$('structure-open').addEventListener('click',openStructureEditor);
+$('structure-close').addEventListener('click',()=>$('structure-dialog').close());
+$('structure-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  try{
+    const input=normalizeStructure(JSON.parse($('structure-json').value));
+    // Check shareability before changing the current diagram.
+    encodeStructures([input]);
+    const piece=registerLocalPiece(input);
+    await switchPiece(piece.id);
+    $('structure-dialog').close();
+    status('Structure opened. Copy link to keep or share it; nothing is uploaded.');
+  }catch(error){$('structure-status').textContent=error.message;}
+});
+$('skip-diagrams').addEventListener('click',event=>{
+  event.preventDefault();$('diagrams').tabIndex=-1;$('diagrams').focus();
 });
 $('about-open').addEventListener('click',()=>$('about-dialog').showModal());$('about-close').addEventListener('click',()=>$('about-dialog').close());
 $('about-dialog').addEventListener('click',event=>{if(event.target===$('about-dialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.target.close();}});
 $('import-open').addEventListener('click',()=>$('import-file').click());
 $('import-file').addEventListener('change',async event=>{
   const file=event.target.files[0];if(!file)return;
-  try{if(file.size>15*1024*1024)throw new Error('Choose a piece JSON smaller than 15 MB.');const piece=validatePiece(JSON.parse(await file.text()));state.cache.set(piece.id,piece);state.localIds.add(piece.id);const item={id:piece.id,title:piece.title,composer:piece.composer,subtitle:piece.subtitle,form:piece.form,analysis:piece.analysis,playback:playbackStatus(piece),file:''};const index=state.catalog.findIndex(c=>c.id===piece.id);if(index<0)state.catalog.push(item);else state.catalog[index]=item;await switchPiece(piece.id);status('Opened locally. Add this JSON to the repository to make its link shareable.');}
+  try{
+    if(file.size>15*1024*1024)throw new Error('Choose a piece JSON smaller than 15 MB.');
+    const piece=registerLocalPiece(validatePiece(JSON.parse(await file.text())));
+    await switchPiece(piece.id);
+    status(state.shareError?`Opened locally. ${state.shareError}`:'Opened locally. Copy link to share this piece without adding it to the collection.');
+  }
   catch(error){status(error.message,true);}finally{event.target.value='';}
 });
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'){hideTooltip();if(!$('about-dialog').open&&state.present)setPresentation(false);return;}
-  if(event.code==='Space'&&!event.repeat&&!$('about-dialog').open&&(event.target.closest('.entry')||!event.target.closest('button,input,select,textarea,a'))){event.preventDefault();if(state.playing||state.player?.state==='loading')state.player?.pause();else if(!$('play-entry').disabled)void playSelected();}
+  if(event.key==='Escape'){hideTooltip();if(!$('about-dialog').open&&!$('structure-dialog').open&&state.present)setPresentation(false);return;}
+  if(event.code==='Space'&&!event.repeat&&!$('about-dialog').open&&!$('structure-dialog').open&&(event.target.closest('.entry')||!event.target.closest('button,input,select,textarea,a'))){event.preventDefault();if(state.playing||state.player?.state==='loading')state.player?.pause();else if(!$('play-entry').disabled)void playSelected();}
 });
 window.addEventListener('scroll',hideTooltip,{passive:true});
 window.addEventListener('pagehide',()=>{state.player?.destroy();state.player=null;state.playing=false;});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state.pieces.length)renderDiagrams();},180);});
 async function init(){
+  const token=++state.loadToken;state.compareToken++;
   try{
-    const response=await fetch('./data/index.json');if(!response.ok)throw new Error('The collection could not be loaded. Reload the page to try again.');
-    state.catalog=await response.json();if(!Array.isArray(state.catalog)||!state.catalog.length)throw new Error('No pieces are available yet.');
-    const params=new URLSearchParams(location.search), requested=params.get('piece'), first=state.catalog.some(c=>c.id===requested)?requested:(state.catalog.find(c=>c.id==='bwv847')?.id||state.catalog[0].id);
-    const ids=[...new Set([first,...(params.get('compare')||'').split(',').filter(id=>id!==first&&state.catalog.some(c=>c.id===id))])].slice(0,3);
-    state.pieces=await Promise.all(ids.map(loadPiece));fillSelects();renderDiagrams();if(state.pieces.length>1)toggleComparison(true);
-    const selectedPiece=state.pieces.find(p=>p.id===params.get('entryPiece'))||state.pieces[0];
+    const {pieces:custom,params}=readStructureUrl(new URL(location.href));
+    // Normalize query-supplied data before any further navigation or sharing.
+    if(custom.length&&new URLSearchParams(location.search).has('structure')){
+      const privateUrl=new URL(location.href);privateUrl.search='';privateUrl.hash=params.toString();history.replaceState(null,'',privateUrl);
+    }
+    let catalog=[],catalogError='';
+    try{
+      const response=await fetch('./data/index.json');
+      if(!response.ok)throw new Error('The collection could not be loaded.');
+      catalog=await response.json();
+      if(!Array.isArray(catalog)||!catalog.length)throw new Error('No pieces are available yet.');
+    }catch(error){if(!custom.length)throw error;catalog=[];catalogError=' The published collection is unavailable; your linked structure is still shown.';}
+    if(token!==state.loadToken)return;
+    stopPlayer();state.catalog=catalog;state.cache=new Map();state.localIds=new Set();state.hiddenThemes=new Map();state.selected=null;state.recordingId=null;
+    const reservedIds=new Set(custom.map(piece=>piece.id));
+    const aliases=new Map(custom.map(piece=>[piece.id,registerLocalPiece(piece,{reservedIds,replaceExisting:false}).id]));
+    const mapped=id=>aliases.get(id)||id;
+    const requested=mapped(params.get('piece'));
+    const first=state.catalog.some(c=>c.id===requested)?requested:(custom.length?aliases.get(custom[0].id):(state.catalog.find(c=>c.id==='bwv847')?.id||state.catalog[0].id));
+    const ids=[...new Set([first,...(params.get('compare')||'').split(',').map(id=>decodeURIComponent(id)).map(mapped).filter(id=>id!==first&&state.catalog.some(c=>c.id===id))])].slice(0,3);
+    const pieces=await Promise.all(ids.map(loadPiece));
+    if(token!==state.loadToken)return;
+    state.pieces=pieces;fillSelects();renderDiagrams();toggleComparison(state.pieces.length>1);
+    const selectedPiece=state.pieces.find(p=>p.id===mapped(params.get('entryPiece')))||state.pieces[0];
     const entry=selectedPiece.entries.find(e=>e.id===params.get('entry'))||selectedPiece.entries[0];if(entry)selectEntry(selectedPiece,entry,false,false);
     const requestedRecording=params.get('recording');
     if(selectedPiece.recordings.some(recording=>recording.id===requestedRecording)){state.recordingId=requestedRecording;$('recording-select').value=requestedRecording;refreshRecording();}
     setPresentation(params.get('view')==='slides');
-    document.title=`${state.pieces[0].title} — Structures`;status(requested&&requested!==first?'That piece is not in this collection. Showing the C-minor fugue.':'');
-  }catch(error){status(error.message,true);$('piece-select').replaceChildren(node('option','','Collection unavailable'));}
+    document.title=`${state.pieces[0].title} — Structures`;
+    status(custom.length?`Loaded from the link. Nothing is added to the published collection.${catalogError}`:requested&&requested!==first?'That piece is not in this collection. Showing the default piece.':'');
+  }catch(error){
+    if(token!==state.loadToken)return;
+    stopPlayer();state.pieces=[];state.selected=null;state.recordingId=null;
+    state.catalog=[];state.cache=new Map();state.localIds=new Set();state.hiddenThemes=new Map();
+    $('diagrams').replaceChildren();$('sources-content').replaceChildren();$('detail-preview').replaceChildren();
+    $('detail-title').textContent='No entry selected';
+    $('detail-position').textContent='Open a piece or enter a structure to continue.';
+    for(const id of ['detail-note','clip-time','player-status','alignment-note'])$(id).textContent='';
+    $('play-entry').disabled=true;$('loop').disabled=true;$('youtube-player').hidden=true;
+    $('recording-select').replaceChildren();$('recording-select').disabled=true;
+    for(const id of ['youtube-link','timing-link']){$(id).hidden=true;$(id).removeAttribute('href');}
+    toggleComparison(false);fillSelects();setPresentation(false);document.title='Structures';
+    status(error.message,true);$('piece-select').replaceChildren(node('option','','Could not load this view'));
+  }
 }
+window.addEventListener('hashchange',()=>void init());
 void init();
