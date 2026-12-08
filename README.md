@@ -11,7 +11,8 @@ A listening atlas of counterpoint: colored voice timelines, miniature theme scor
 - Use **Loop entry** for repeated listening. **Space** plays/pauses outside form controls; arrow keys move between entry buttons.
 - **Compare** stacks up to three pieces with the same thematic color convention. Each diagram fits its displayed score span, so horizontal widths compare proportions, not equal elapsed seconds. Exposition excerpts are identified explicitly.
 - **Presentation** (`view=slides`) shows only the composer/title, theme legend and diagram on white. Click entries to listen with the video hidden; hover or keyboard-focus still shows the theme. **Escape** restores all controls, including the recording player; **Space** plays/pauses. If a browser requires interaction with YouTube to start playback, leave slides with Escape and start it there, then return to Presentation. **Copy link** preserves the piece, comparison, entry and presentation view.
-- **Open piece…** loads a self-contained JSON from your computer. Nothing is uploaded. Publish the JSON in the repository before sharing its URL.
+- **Open piece…** loads a self-contained JSON from your computer. **Copy link** can now include the custom piece in the URL, without publishing it in the repository.
+- **Enter structure…** lets you paste or edit a compact JSON diagram. Apply it, then use **Copy link** to share the structure, selected entry, comparisons and presentation view. Nothing is uploaded; anyone with the link can read its contents. [Custom-structure guide](docs/url-structures.md).
 
 The collection contains **52 diagrams**, with different levels of analytical coverage:
 
@@ -58,11 +59,17 @@ Playback uses each recording's own beat-to-second anchors, with linear interpola
 
 In the normal view the player is visible and retains YouTube's controls. In slides it remains mounted outside the visible slide, so the synchronization callbacks continue. It loads only after a playback click. Recordings are streamed through the official iframe API; the app does not download audio or isolate stems. Theme previews show the first occurrence and may show only its opening two bars, as stated in the caption. Bach previews derive from score encodings; Shostakovich previews derive from quantized MIDI and are not a critical transcription of the printed score. They do not automatically transpose to the selected entry.
 
+## Custom structures by link
+
+Use **Enter structure…** for a diagram that should stay outside the public collection, or **Open piece…** for an existing JSON file. The link carries the custom data in its `#structure=` fragment; the browser reads it locally, and the fragment is not sent to GitHub Pages in the HTTP request. The app does not save these structures to the repository or browser storage. The URL itself can remain in browser history or wherever you share it, and its contents are not encrypted.
+
+[The custom-structure guide](docs/url-structures.md) includes a minimal two-subject example, URL-generation code, coordinate conventions and size limits. No recording or notation preview is needed.
+
 ## Adding a piece
 
 **Add one JSON file to `data/pieces/`. No application code or manually maintained catalog is required.** The deployment build discovers the file and regenerates `data/index.json`.
 
-Each file contains metadata, voice definitions, thematic entries, inline SVG notation previews, formal sections, sources, YouTube IDs, and synchronization anchors. To try it before publishing, use **Open piece…**.
+Each file contains metadata, voice definitions, thematic entries, and any notation previews, formal sections, sources or recordings you want to include. To try it before publishing, use **Open piece…**. Custom structures can also be shared entirely by URL; adding a file here is only necessary to extend the published collection.
 
 ```json
 {

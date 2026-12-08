@@ -12,7 +12,7 @@
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
-  <a href="#diagrams" class="skip-link">Skip to the diagrams</a>
+  <a id="skip-diagrams" href="#diagrams" class="skip-link">Skip to the diagrams</a>
   <header class="site-header">
     <a class="brand" href="./" aria-label="Structures home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Structures<span class="brand-note">A listening atlas of counterpoint</span></a>
     <nav aria-label="View controls">
@@ -29,6 +29,7 @@
       <div class="view-options">
         <label>Zoom<select id="zoom"><option value="1">Fit</option><option value="2">2×</option><option value="4">4×</option></select></label>
         <label class="check-label"><input type="checkbox" id="section-toggle" checked> Sections</label>
+        <button id="structure-open" type="button" class="quiet">Enter structure…</button>
         <button id="import-open" type="button" class="quiet">Open piece…</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
       </div>
@@ -65,8 +66,19 @@
     <p>Click an entry to play its passage in a recorded performance. Hover or focus an entry for a notation preview. The preview shows the theme’s first occurrence; later entries may be transposed or transformed.</p>
     <p>Playback follows recording-specific alignment points. YouTube seeking and synchronization can have a small timing tolerance; this is not sample-accurate audio editing.</p>
     <dl><dt>Space</dt><dd>Play or pause the selected entry</dd><dt>← / →</dt><dd>Move between entries in a voice</dd><dt>↑ / ↓</dt><dd>Move to the nearest entry in another voice</dd><dt>Escape</dt><dd>Close a preview or leave presentation view</dd></dl>
-    <p>Use <strong>Open piece…</strong> to try a piece JSON from your computer. To extend the published collection, add one file to <code>data/pieces/</code>; the catalog is generated during deployment.</p>
+    <p>Use <strong>Enter structure…</strong> to paste a diagram, or <strong>Open piece…</strong> to load a piece JSON from your computer. <strong>Copy link</strong> includes custom diagrams in the link without publishing them. Anyone with the link can read them. To extend the published collection, add one file to <code>data/pieces/</code>; the catalog is generated during deployment.</p>
     <a href="https://github.com/MUK-Labs/structures#adding-a-piece" target="_blank" rel="noopener noreferrer">Read the authoring guide</a>
+  </dialog>
+  <dialog id="structure-dialog" aria-labelledby="structure-title">
+    <form id="structure-form">
+      <div class="dialog-top"><h2 id="structure-title">Enter a structure</h2><button id="structure-close" type="button">Close</button></div>
+      <p>Paste a structure as JSON, or adapt this example. Positions count quarter notes from zero: in 4/4, bar 2 starts at 4; the first offbeat is 0.5. Entries end at the release of their last note.</p>
+      <label for="structure-json">Structure JSON</label>
+      <textarea id="structure-json" spellcheck="false" rows="16" required aria-describedby="structure-help structure-status"></textarea>
+      <p id="structure-help" class="muted">Nothing is uploaded. Copy link keeps the structure in the URL; anyone with the link can read it. <a href="https://github.com/MUK-Labs/structures/blob/main/docs/url-structures.md" target="_blank" rel="noopener noreferrer">Format guide</a></p>
+      <p id="structure-status" class="app-status error" role="alert"></p>
+      <button type="submit" class="primary">Show structure</button>
+    </form>
   </dialog>
 </body>
 </html>
