@@ -45,7 +45,7 @@
   min-width:17px;
   text-align:center;
 }
-.entry.transformed {
+.entry.annotated {
   container-type:inline-size;
   padding:0 0 2px;
 }
@@ -63,6 +63,43 @@
   overflow:hidden;
   text-overflow:ellipsis;
 }
+.entry-identity {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-width:0;
+  max-width:100%;
+}
+/* Outlined roles remain distinct from filled transformation marks. */
+.role-code, .role-name {
+  flex:none;
+  padding:0 4px;
+  border-radius:3px;
+  background:white;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 56%,white);
+  font-size:11px;
+  font-weight:650;
+  line-height:16px;
+  text-align:center;
+}
+.role-name {display:none}
+@container (min-width:46px) {
+  .short-dux:not(.has-form) .role-code {display:none}
+  .short-dux:not(.has-form) .role-name {display:block}
+}
+@container (min-width:63px) {
+  .entry-caption:not(.has-form,.tentative-role) .role-code {display:none}
+  .entry-caption:not(.has-form,.tentative-role) .role-name {display:block}
+}
+@container (min-width:76px) {
+  .entry-caption:not(.has-form) .role-code {display:none}
+  .entry-caption:not(.has-form) .role-name {display:block}
+}
+@container (min-width:106px) {
+  .entry-caption.has-form .role-code {display:none}
+  .entry-caption.has-form .role-name {display:block}
+}
 .entry-caption .transformation-code, .entry-caption .transformation-name {
   background:color-mix(in srgb,var(--theme-color) 85%,#122032);
   color:white;
@@ -70,22 +107,37 @@
 .transformation-name {display:none}
 /* Fit the actual musical duration without moving or widening any block. */
 @container (min-width:125px) {
-  .entry-caption .transformation-name {display:block}
-  .entry-caption .transformation-code:not(:last-child) {display:none}
+  .entry-caption:not(.has-role) .transformation-name {display:block}
+  .entry-caption:not(.has-role) .transformation-code:not(:last-child) {display:none}
 }
-@container (max-width:49px) {
+@container (min-width:180px) {
+  .entry-caption.has-role .transformation-name {display:block}
+  .entry-caption.has-role .transformation-code:not(:last-child) {display:none}
+}
+@container (width < 68px) {
+  .entry-caption.has-role.has-form {flex-direction:column;gap:1px;font-size:10px}
+  .has-role.has-form .role-code, .has-role.has-form .transformation-code {
+    font-size:10px;line-height:12px;padding:0 2px;min-width:0;
+  }
+}
+@container (width < 46px) {
   .entry-caption {flex-direction:column;gap:1px;font-size:10px}
   .entry-caption .entry-label {max-width:100%}
   .entry-caption .transformation-code {line-height:13px;font-size:10px;padding:0 2px;min-width:12px}
+  .entry-identity {gap:2px}
+  .entry-identity .role-code {padding:0 2px;font-size:10px}
 }
-@container (min-width:39px) and (max-width:49px) {
+@container (min-width:39px) and (width < 46px) {
   .entry-caption.brief {flex-direction:row;gap:3px;font-size:11px}
   .entry-caption.brief .transformation-code {line-height:15px;padding:0 3px}
 }
 @container (max-width:30px) {
-  .entry-caption .entry-label {display:none}
+  .entry-caption:not(.has-form) .entry-identity {flex-direction:column;gap:1px}
+  .entry-caption:not(.has-form) .entry-label {display:block}
+  .entry-identity .role-code {font-size:9px;padding:0 1px;line-height:13px}
+  .entry-caption.has-form .entry-label {display:none}
   .entry-caption.brief .transformation-code {font-size:9px;padding:0;min-width:0;width:100%;max-width:17px}
-  .entry-caption:not(.brief) .transformation-code {
+  .entry-caption:not(.has-role,.brief) .transformation-code {
     writing-mode:vertical-rl;
     transform:rotate(180deg);
     padding:1px 0;
@@ -93,6 +145,7 @@
     font-size:9px;
     line-height:clamp(8px,90cqi,14px);
   }
+  .has-role.has-form .transformation-code {font-size:clamp(8px,34cqi,10px);padding:0}
 }
 .measure-grid{position:absolute;top:0;bottom:0;border-left:1px solid #f2f4f7;pointer-events:none}
 
