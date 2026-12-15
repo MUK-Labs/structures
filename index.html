@@ -8,8 +8,8 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Structures — a listening atlas of counterpoint</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./src/styles.css">
-  <script type="module" src="./src/app.js"></script>
+  <link rel="stylesheet" href="./src/styles.css?v=transformations">
+  <script type="module" src="./src/app.js?v=transformations"></script>
 </head>
 <body>
   <a id="skip-diagrams" href="#diagrams" class="skip-link">Skip to the diagrams</a>
@@ -63,6 +63,7 @@
   <div id="theme-tooltip" class="theme-tooltip" role="tooltip" hidden></div>
   <dialog id="about-dialog"><div class="dialog-top"><h2>About Structures</h2><button id="about-close" type="button" aria-label="Close">Close</button></div>
     <p>A visual listening atlas for counterpoint and recurring themes. Rows follow voices or, in thematic-form maps, thematic families. Colors identify related material.</p>
+    <p>Transformed entries carry a mark on the block. The key explains the marks in each diagram. A question mark flags a tentative reading and stripes indicate fragments.</p>
     <p>Click an entry to play its passage in a recorded performance. Hover or focus an entry for a notation preview. The preview shows the theme’s first occurrence; later entries may be transposed or transformed.</p>
     <p>Playback follows recording-specific alignment points. YouTube seeking and synchronization can have a small timing tolerance; this is not sample-accurate audio editing.</p>
     <dl><dt>Space</dt><dd>Play or pause the selected entry</dd><dt>← / →</dt><dd>Move between entries in a voice</dd><dt>↑ / ↓</dt><dd>Move to the nearest entry in another voice</dd><dt>Escape</dt><dd>Close a preview or leave presentation view</dd></dl>

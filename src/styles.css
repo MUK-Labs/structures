@@ -19,6 +19,81 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 /* Programmatic slide focus has no visible frame; entry focus remains outlined. */
 .presentation #diagrams:focus{outline:none}
+
+/* The key stays with its piece in comparison, presentation and print. */
+.transformation-key {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.45rem 1.15rem;
+  flex-basis:100%;
+  font-size:.78rem;
+  color:#515a68;
+}
+.transformation-key > span, .entry-caption {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+}
+.transformation-code, .transformation-name {
+  flex:none;
+  border-radius:3px;
+  background:#edf0f4;
+  font-size:11px;
+  font-weight:650;
+  line-height:16px;
+  padding:0 4px;
+  min-width:17px;
+  text-align:center;
+}
+.entry.transformed {
+  container-type:inline-size;
+  padding:0 0 2px;
+}
+.entry.short.single-letter {container-type:inline-size;padding:0}
+@container (min-width:11px) {
+  .entry.short.single-letter .entry-label {display:inline;font-size:10px}
+}
+.entry-caption {
+  pointer-events:none;
+  justify-content:center;
+  gap:4px;
+  line-height:1;
+}
+.entry-caption .entry-label {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.entry-caption .transformation-code, .entry-caption .transformation-name {
+  background:color-mix(in srgb,var(--theme-color) 85%,#122032);
+  color:white;
+}
+.transformation-name {display:none}
+/* Fit the actual musical duration without moving or widening any block. */
+@container (min-width:125px) {
+  .entry-caption .transformation-name {display:block}
+  .entry-caption .transformation-code:not(:last-child) {display:none}
+}
+@container (max-width:49px) {
+  .entry-caption {flex-direction:column;gap:1px;font-size:10px}
+  .entry-caption .entry-label {max-width:100%}
+  .entry-caption .transformation-code {line-height:13px;font-size:10px;padding:0 2px;min-width:12px}
+}
+@container (min-width:39px) and (max-width:49px) {
+  .entry-caption.brief {flex-direction:row;gap:3px;font-size:11px}
+  .entry-caption.brief .transformation-code {line-height:15px;padding:0 3px}
+}
+@container (max-width:30px) {
+  .entry-caption .entry-label {display:none}
+  .entry-caption.brief .transformation-code {font-size:9px;padding:0;min-width:0;width:100%;max-width:17px}
+  .entry-caption:not(.brief) .transformation-code {
+    writing-mode:vertical-rl;
+    transform:rotate(180deg);
+    padding:1px 0;
+    min-width:0;
+    font-size:9px;
+    line-height:clamp(8px,90cqi,14px);
+  }
+}
 .measure-grid{position:absolute;top:0;bottom:0;border-left:1px solid #f2f4f7;pointer-events:none}
 
 #structure-dialog{max-width:760px}

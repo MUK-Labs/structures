@@ -2,6 +2,7 @@ import { validatePiece, themeColor, analysisLabel, qPerBar, measureCount, measur
 import { SegmentPlayer, getClipBounds, canPlayEntry, hasPlayableEntries, playbackStatus } from './player.js';
 import { loadTimingOverrides, hasTimingOverride } from './timing-storage.js';
 import { normalizeStructure, encodeStructures, readStructureUrl } from './structure-url.js';
+import { entryTransformations } from './transformations.js';
 
 const $ = id => document.getElementById(id);
 const state = { catalog: [], pieces: [], cache: new Map(), localIds: new Set(), selected: null, recordingId: null, zoom: 1, hiddenThemes: new Map(), player: null, playing: false, loadToken: 0, compareToken: 0, present: false, shareError: null };
@@ -17,10 +18,43 @@ function previewImage(theme, className = '') {
   img.alt = `${labelTheme(theme)} — ${theme.previewCaption || 'notation of the first occurrence'}`;
   return img;
 }
-function entryLabel(piece, entry) {
+function entryLabel(piece, entry, annotation) {
   const theme = piece.themes.find(t => t.id === entry.theme), voice = piece.voices.find(v => v.id === entry.voice);
   const labels = [...new Set([labelTheme(theme), voice.label])].join(', ');
-  return `${labels}, ${formatPosition(piece, entry.start)} to ${formatPosition(piece, entry.end)}${entry.variant ? `, ${entry.variant}` : ''}`;
+  const details = [entry.variant];
+  if (annotation && entry.label && entry.label !== entry.variant && entry.label !== theme.label) details.push(entry.label);
+  return [labels, `${formatPosition(piece, entry.start)} to ${formatPosition(piece, entry.end)}`, ...details].filter(Boolean).join(', ');
+}
+function transformationKey(annotations) {
+  const used = new Map(annotations.map(item => [item.code, item]));
+  const key = node('div', 'transformation-key');
+  function add(code, text) {
+    const item = node('span');
+    item.append(node('span', 'transformation-code', code), node('span', '', text));
+    key.append(item);
+  }
+  for (const form of used.values()) {
+    add(form.code, form.gloss ? `${form.name} (${form.gloss})` : form.name);
+  }
+  if (annotations.some(item => item.tentative)) add('?', 'Tentative');
+  return key;
+}
+function appendEntryLabel(button, theme, annotation) {
+  const label = node('span', 'entry-label', shortTheme(theme));
+  if (!annotation) {
+    if (label.textContent.length === 1) button.classList.add('single-letter');
+    button.append(label);
+    return;
+  }
+  button.classList.add('transformed');
+  const caption = node('span', 'entry-caption');
+  const suffix = annotation.tentative ? '?' : '';
+  if (annotation.code.length === 1) caption.classList.add('brief');
+  caption.append(label, node('span', 'transformation-code', annotation.code + suffix));
+  if (!annotation.combined) {
+    caption.append(node('span', 'transformation-name', annotation.name + suffix));
+  }
+  button.append(caption);
 }
 function getPlayer() {
   if (state.player) return state.player;
@@ -162,11 +196,16 @@ function renderPiece(piece, index) {
   const legend=node('div','legend');
   for(const [i,theme] of piece.themes.entries()){
     const button=node('button');button.type='button';button.style.setProperty('--theme-color',themeColor(theme,i));button.setAttribute('aria-pressed',String(!state.hiddenThemes.get(piece.id)?.has(theme.id)));button.setAttribute('aria-label',`Show ${labelTheme(theme)}`);
-    button.append(node('span','legend-swatch'),node('span','',`${shortTheme(theme)} · ${labelTheme(theme)}`));
+    const short=shortTheme(theme), label=labelTheme(theme);
+    button.append(node('span','legend-swatch'),node('span','',short===label?label:`${short} · ${label}`));
     button.addEventListener('click',()=>{const hidden=state.hiddenThemes.get(piece.id)||new Set();if(hidden.has(theme.id))hidden.delete(theme.id);else hidden.add(theme.id);state.hiddenThemes.set(piece.id,hidden);hideTooltip();renderDiagrams();});
     legend.append(button);
   }
   legend.append(node('span','legend-hint',hasPlayableEntries(piece)?'Hover to inspect · click to listen':'Hover or focus to inspect'));card.append(legend);
+  const annotations = new Map(piece.entries.map(entry => [entry, entryTransformations(entry)]));
+  const visible = piece.entries.filter(entry => !state.hiddenThemes.get(piece.id)?.has(entry.theme));
+  const marked = visible.map(entry => annotations.get(entry)).filter(Boolean);
+  if (marked.length) legend.append(transformationKey(marked));
   const scroll=node('div','timeline-scroll'), timeline=node('div','timeline');timeline.style.setProperty('--timeline-width',`${state.zoom*100}%`);
   const axis=node('div','axis-row');axis.append(node('div','axis-label','Bar'));
   const axisTrack=node('div','axis-track'), step=tickStep(piece), bars=measureCount(piece);
@@ -184,12 +223,12 @@ function renderPiece(piece, index) {
       const button=node('button','entry');button.type='button';button.dataset.piece=piece.id;button.dataset.entry=entry.id;
       button.style.left=`${entry.start/piece.totalBeats*100}%`;button.style.width=`${(entry.end-entry.start)/piece.totalBeats*100}%`;button.style.setProperty('--theme-color',themeColor(theme,themeIndex));
       if(laneEnds.length>1)button.style.top=`${12+lanes.get(entry.id)*38}px`;
-      button.setAttribute('aria-label',entryLabel(piece,entry));button.setAttribute('aria-pressed',String(state.selected?.piece.id===piece.id&&state.selected?.entry.id===entry.id));
+      button.setAttribute('aria-label',entryLabel(piece,entry,annotations.get(entry)));button.setAttribute('aria-pressed',String(state.selected?.piece.id===piece.id&&state.selected?.entry.id===entry.id));
       if(button.getAttribute('aria-pressed')==='true')button.classList.add('selected');
       if(state.hiddenThemes.get(piece.id)?.has(theme.id))button.classList.add('theme-hidden');
       if(/inc|fragment|partial/i.test(`${entry.variant||''} ${entry.label||''}`))button.classList.add('fragment');
       if((entry.end-entry.start)/piece.totalBeats*($('diagrams').clientWidth-84)*state.zoom<22)button.classList.add('short');
-      const short=shortTheme(theme);button.append(node('span','entry-label',/inver|\binv\b/i.test(entry.variant||'')?`${short} inv.`:short));
+      appendEntryLabel(button, theme, annotations.get(entry));
       button.addEventListener('click',()=>selectEntry(piece,entry,true));
       button.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')showTooltip(button,piece,entry);});button.addEventListener('pointerleave',hideTooltip);
       button.addEventListener('focus',()=>showTooltip(button,piece,entry));button.addEventListener('blur',hideTooltip);button.addEventListener('keydown',event=>keyboardEntry(event,piece,entry));

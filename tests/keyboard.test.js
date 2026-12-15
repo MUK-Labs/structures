@@ -6,6 +6,7 @@ import * as model from '../src/model.js';
 import * as playback from '../src/player.js';
 import * as timingStorage from '../src/timing-storage.js';
 import * as structureUrl from '../src/structure-url.js';
+import * as forms from '../src/transformations.js';
 
 // Run the actual application handlers with a small DOM and a controllable
 // player. Only ES-module imports are replaced; no handler logic is duplicated.
@@ -78,7 +79,7 @@ function environment({ recordings, analysis, initialize = false, catalogUnavaila
   if (recordings !== undefined) piece.recordings = recordings;
   if (analysis !== undefined) piece.analysis = analysis;
   const sandbox = vm.createContext({
-    ...model, ...playback, ...timingStorage, ...structureUrl, SegmentPlayer: Player, document,
+    ...model, ...playback, ...timingStorage, ...structureUrl, ...forms, SegmentPlayer: Player, document,
     window: { addEventListener(name, callback) { windowListeners.set(name, callback); } }, location,
     navigator: {clipboard: {writeText: async text => { copies.push(text); }}},
     history: { replaceState: (_state, _unused, url) => { location.href = url.href; } },
@@ -290,6 +291,34 @@ function structureLink(piece, state={}) {
   url.hash=new URLSearchParams({structure:structureUrl.encodeStructures([piece]),...state}).toString();
   return url.href;
 }
+
+test('slides show transformations on the blocks and the key follows visible themes', async () => {
+  const piece = customStructure();
+  piece.entries[0].variant = 'Partial retrograde?';
+  piece.entries[1].label = 'Answer · augmentation';
+  const env = environment({initialize:true, url:structureLink(piece, {view:'slides'})});
+  await env.initialization;
+  const find = (root, cls) => [
+    ...(root.className === cls ? [root] : []),
+    ...(root.children || []).flatMap(child => find(child, cls)),
+  ];
+  const diagram = env.element('diagrams');
+  const [a,b] = find(diagram, 'entry');
+  assert.equal(find(a, 'transformation-code')[0].textContent, 'K?');
+  assert.equal(find(a, 'transformation-name')[0].textContent, 'Krebs?');
+  assert.equal(a.classList.contains('fragment'), true);
+  assert.equal(find(b, 'transformation-code')[0].textContent, 'Aug');
+  assert.match(b.getAttribute('aria-label'), /Comes, Answer · augmentation/);
+  const keyCodes = () => find(diagram, 'transformation-key').flatMap(key =>
+    find(key, 'transformation-code').map(code => code.textContent));
+  assert.deepEqual(keyCodes(), ['K', 'Aug', '?']);
+  find(diagram, 'legend')[0].children[0].listeners.get('click')();
+  assert.deepEqual(keyCodes(), ['Aug']);
+  find(diagram, 'legend')[0].children[1].listeners.get('click')();
+  assert.equal(find(diagram, 'transformation-key').length, 0);
+  await env.share();
+  assert.deepEqual(structureUrl.readStructureUrl(env.copies[0]).pieces[0].entries, piece.entries);
+});
 
 test('a fragment structure loads Unicode and simultaneous fractional entries without requesting a piece file',async()=>{
   const piece=customStructure();
