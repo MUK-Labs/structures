@@ -8,7 +8,7 @@ A listening atlas of counterpoint: colored voice timelines, miniature theme scor
 
 - Choose a piece. Voice-entry diagrams follow the performing or contrapuntal parts; thematic-form diagrams follow thematic families. Colors identify related material.
 - Hover or keyboard-focus an entry to inspect its theme. Where synchronized playback is available, click to play the full recorded texture during that entry, then stop automatically.
-- Read [transformation marks](docs/url-structures.md#transformation-labels) directly on the blocks. The diagram key explains Krebs (K), Umkehrung (U), augmentation (Aug), diminution (Dim) and combinations present in the visible voices.
+- Read [Dux and Comes](docs/url-structures.md#dux-and-comes) in outlined labels and [transformations](docs/url-structures.md#transformation-labels) in filled labels directly on the blocks. The key follows the visible themes.
 - Use **Loop entry** for repeated listening. **Space** plays/pauses outside form controls; arrow keys move between entry buttons.
 - **Compare** stacks up to three pieces with the same thematic color convention. Each diagram fits its displayed score span, so horizontal widths compare proportions, not equal elapsed seconds. Exposition excerpts are identified explicitly.
 - **Presentation** (`view=slides`) shows only the composer/title, theme legend and diagram on white. Click entries to listen with the video hidden; hover or keyboard-focus still shows the theme. **Escape** restores all controls, including the recording player; **Space** plays/pauses. If a browser requires interaction with YouTube to start playback, leave slides with Escape and start it there, then return to Presentation. **Copy link** preserves the piece, comparison, entry and presentation view.

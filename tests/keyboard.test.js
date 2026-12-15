@@ -292,22 +292,25 @@ function structureLink(piece, state={}) {
   return url.href;
 }
 
+const find = (root, cls) => [
+  ...(root.className === cls ? [root] : []),
+  ...(root.children || []).flatMap(child => find(child, cls)),
+];
+
 test('slides show transformations on the blocks and the key follows visible themes', async () => {
   const piece = customStructure();
   piece.entries[0].variant = 'Partial retrograde?';
   piece.entries[1].label = 'Answer · augmentation';
   const env = environment({initialize:true, url:structureLink(piece, {view:'slides'})});
   await env.initialization;
-  const find = (root, cls) => [
-    ...(root.className === cls ? [root] : []),
-    ...(root.children || []).flatMap(child => find(child, cls)),
-  ];
   const diagram = env.element('diagrams');
   const [a,b] = find(diagram, 'entry');
   assert.equal(find(a, 'transformation-code')[0].textContent, 'K?');
   assert.equal(find(a, 'transformation-name')[0].textContent, 'Krebs?');
   assert.equal(a.classList.contains('fragment'), true);
   assert.equal(find(b, 'transformation-code')[0].textContent, 'Aug');
+  assert.equal(find(b, 'role-code')[0].textContent, 'C');
+  assert.equal(find(b, 'role-name')[0].textContent, 'Comes');
   assert.match(b.getAttribute('aria-label'), /Comes, Answer · augmentation/);
   const keyCodes = () => find(diagram, 'transformation-key').flatMap(key =>
     find(key, 'transformation-code').map(code => code.textContent));
@@ -318,6 +321,27 @@ test('slides show transformations on the blocks and the key follows visible them
   assert.equal(find(diagram, 'transformation-key').length, 0);
   await env.share();
   assert.deepEqual(structureUrl.readStructureUrl(env.copies[0]).pieces[0].entries, piece.entries);
+});
+
+test('role-only slides keep subject identity, uncertainty, correct widths and a filterable key', async () => {
+  const piece = customStructure();
+  piece.entries[1].variant = 'Partial Comes?';
+  const env = environment({initialize:true, url:structureLink(piece, {view:'slides'})});
+  await env.initialization;
+  const diagram = env.element('diagrams');
+  const [a,b] = find(diagram, 'entry');
+  assert.equal(find(a, 'role-name')[0].textContent, 'Dux');
+  assert.equal(find(b, 'role-code')[0].textContent, 'C?');
+  assert.equal(find(b, 'role-name')[0].textContent, 'Comes?');
+  assert.equal(find(a, 'entry-label')[0].textContent, 'Theme A');
+  assert.equal(b.classList.contains('fragment'), true);
+  assert.equal(b.style.width, '25%');
+  const codes = () => find(diagram, 'transformation-key').flatMap(key =>
+    find(key, 'role-code').map(code => code.textContent));
+  assert.deepEqual(codes(), ['D', 'C']);
+  find(diagram, 'legend')[0].children[1].listeners.get('click')();
+  assert.deepEqual(codes(), ['D']);
+  assert.equal(find(diagram, 'transformation-code').length, 0);
 });
 
 test('a fragment structure loads Unicode and simultaneous fractional entries without requesting a piece file',async()=>{

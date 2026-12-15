@@ -2,7 +2,7 @@ import { validatePiece, themeColor, analysisLabel, qPerBar, measureCount, measur
 import { SegmentPlayer, getClipBounds, canPlayEntry, hasPlayableEntries, playbackStatus } from './player.js';
 import { loadTimingOverrides, hasTimingOverride } from './timing-storage.js';
 import { normalizeStructure, encodeStructures, readStructureUrl } from './structure-url.js';
-import { entryTransformations } from './transformations.js';
+import { entryRole, entryTransformations } from './transformations.js?v=entry-roles';
 
 const $ = id => document.getElementById(id);
 const state = { catalog: [], pieces: [], cache: new Map(), localIds: new Set(), selected: null, recordingId: null, zoom: 1, hiddenThemes: new Map(), player: null, playing: false, loadToken: 0, compareToken: 0, present: false, shareError: null };
@@ -18,41 +18,60 @@ function previewImage(theme, className = '') {
   img.alt = `${labelTheme(theme)} — ${theme.previewCaption || 'notation of the first occurrence'}`;
   return img;
 }
-function entryLabel(piece, entry, annotation) {
+function entryLabel(piece, entry, {role, form}) {
   const theme = piece.themes.find(t => t.id === entry.theme), voice = piece.voices.find(v => v.id === entry.voice);
   const labels = [...new Set([labelTheme(theme), voice.label])].join(', ');
   const details = [entry.variant];
-  if (annotation && entry.label && entry.label !== entry.variant && entry.label !== theme.label) details.push(entry.label);
+  if ((role || form) && entry.label && entry.label !== entry.variant && entry.label !== theme.label) details.push(entry.label);
+  if (role && !details.some(text => text?.toLowerCase().includes(role.name.toLowerCase()))) details.push(role.name);
   return [labels, `${formatPosition(piece, entry.start)} to ${formatPosition(piece, entry.end)}`, ...details].filter(Boolean).join(', ');
 }
-function transformationKey(annotations) {
-  const used = new Map(annotations.map(item => [item.code, item]));
+function entryKey(annotations) {
+  const roles = new Map(), forms = new Map();
+  for (const { role, form } of annotations) {
+    if (role) roles.set(role.code, role);
+    if (form) forms.set(form.code, form);
+  }
+  if (!roles.size && !forms.size) return null;
   const key = node('div', 'transformation-key');
-  function add(code, text) {
+  function add(code, text, style = 'transformation-code') {
     const item = node('span');
-    item.append(node('span', 'transformation-code', code), node('span', '', text));
+    item.append(node('span', style, code), node('span', '', text));
     key.append(item);
   }
-  for (const form of used.values()) {
+  for (const code of ['D', 'C']) {
+    if (roles.has(code)) add(code, roles.get(code).name, 'role-code');
+  }
+  for (const form of forms.values()) {
     add(form.code, form.gloss ? `${form.name} (${form.gloss})` : form.name);
   }
-  if (annotations.some(item => item.tentative)) add('?', 'Tentative');
+  if (annotations.some(({role, form}) => role?.tentative || form?.tentative)) add('?', 'Tentative');
   return key;
 }
-function appendEntryLabel(button, theme, annotation) {
+function appendEntryLabel(button, theme, {role, form}) {
   const label = node('span', 'entry-label', shortTheme(theme));
-  if (!annotation) {
+  if (!role && !form) {
     if (label.textContent.length === 1) button.classList.add('single-letter');
     button.append(label);
     return;
   }
-  button.classList.add('transformed');
+  button.classList.add('annotated');
   const caption = node('span', 'entry-caption');
-  const suffix = annotation.tentative ? '?' : '';
-  if (annotation.code.length === 1) caption.classList.add('brief');
-  caption.append(label, node('span', 'transformation-code', annotation.code + suffix));
-  if (!annotation.combined) {
-    caption.append(node('span', 'transformation-name', annotation.name + suffix));
+  if (role) {
+    caption.classList.add('has-role');
+    if (role.code === 'D' && !role.tentative && label.textContent.length === 1) caption.classList.add('short-dux');
+    if (role.tentative) caption.classList.add('tentative-role');
+    const identity = node('span', 'entry-identity');
+    const suffix = role.tentative ? '?' : '';
+    identity.append(label, node('span', 'role-code', role.code + suffix), node('span', 'role-name', role.name + suffix));
+    caption.append(identity);
+  } else caption.append(label);
+  if (form) {
+    caption.classList.add('has-form');
+    const suffix = form.tentative ? '?' : '';
+    if (form.code.length === 1) caption.classList.add('brief');
+    caption.append(node('span', 'transformation-code', form.code + suffix));
+    if (!form.combined) caption.append(node('span', 'transformation-name', form.name + suffix));
   }
   button.append(caption);
 }
@@ -202,10 +221,12 @@ function renderPiece(piece, index) {
     legend.append(button);
   }
   legend.append(node('span','legend-hint',hasPlayableEntries(piece)?'Hover to inspect · click to listen':'Hover or focus to inspect'));card.append(legend);
-  const annotations = new Map(piece.entries.map(entry => [entry, entryTransformations(entry)]));
+  const annotations = new Map(piece.entries.map(entry => [entry, {
+    role: entryRole(entry), form: entryTransformations(entry)
+  }]));
   const visible = piece.entries.filter(entry => !state.hiddenThemes.get(piece.id)?.has(entry.theme));
-  const marked = visible.map(entry => annotations.get(entry)).filter(Boolean);
-  if (marked.length) legend.append(transformationKey(marked));
+  const key = entryKey(visible.map(entry => annotations.get(entry)));
+  if (key) legend.append(key);
   const scroll=node('div','timeline-scroll'), timeline=node('div','timeline');timeline.style.setProperty('--timeline-width',`${state.zoom*100}%`);
   const axis=node('div','axis-row');axis.append(node('div','axis-label','Bar'));
   const axisTrack=node('div','axis-track'), step=tickStep(piece), bars=measureCount(piece);

@@ -42,6 +42,19 @@ This invented example shows simultaneous Dux A and Comes B, followed by a second
 
 Entries refer to voice and theme IDs. Colors group thematic material. Use `variant` to distinguish Dux, Comes, transformations and fragments of the same theme.
 
+### Dux and Comes
+
+Put `Dux` or `Comes` in the entry’s `variant` or `label`. The viewer also recognises `Answer` as Comes. Outlined labels show the role, with D and C on shorter blocks. Theme colours and durations stay the same. The key stays visible in presentation mode.
+
+| Example variant | On a compact block |
+| --- | --- |
+| `Dux` | D |
+| `Comes, altered` | C |
+| `Partial Comes head (inferred)` | C? with stripes |
+| `Dux · augmentation?` | D and Aug? |
+
+Use a comma or middle dot to qualify the role and transformation independently. Keep an unclassified entry’s role blank. The viewer does not infer a role from the theme, pitch, voice, position or notes.
+
 ### Transformation labels
 
 The viewer reads transformation names from each entry’s `variant` and `label`. It shows them directly on the block and adds a key for the visible themes, including in presentation mode. Older links work without changes.
