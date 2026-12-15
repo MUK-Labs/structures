@@ -40,7 +40,23 @@ This invented example shows simultaneous Dux A and Comes B, followed by a second
 }
 ```
 
-Entries refer to voice and theme IDs. Colors group thematic material; `variant` distinguishes Dux, Comes, inversion, fragments, or other analytical descriptions without making them separate themes. A variant containing `fragment` or `partial` receives the viewer's striped appearance. The viewer displays the supplied analysis; it does not identify subjects automatically.
+Entries refer to voice and theme IDs. Colors group thematic material. Use `variant` to distinguish Dux, Comes, transformations and fragments of the same theme.
+
+### Transformation labels
+
+The viewer reads transformation names from each entry’s `variant` and `label`. It shows them directly on the block and adds a key for the visible themes, including in presentation mode. Older links work without changes.
+
+| Example variant | Compact mark | Meaning |
+| --- | --- | --- |
+| `Krebs` or `retrograde` | K | Reverse order |
+| `Umkehrung` or `inverted` | U | Reverse interval directions |
+| `augmentation` or `augmented` | Aug | Longer durations |
+| `diminution` or `diminished` | Dim | Shorter durations |
+| `Krebsumkehrung` or `retrograde inversion` | KU | Retrograde inversion |
+| `inversion and augmentation` | U+ | Inversion in augmentation |
+| `partial diminution?` | Dim? | Tentative reading of a fragment |
+
+Use `?` for a tentative reading and `partial` or `fragment` for stripes. Combined marks use + for augmentation and − for diminution. Wide blocks spell out individual transformations. The viewer uses the supplied analysis and leaves free-text `notes` out of the labels.
 
 ### Score positions
 
